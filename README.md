@@ -2,11 +2,17 @@
 
 **English** · [한국어](README.ko.md)
 
-A ROS 2 robot that explores an unmapped room, picks up requested blocks with SmolVLA and delivers them to a bin in NVIDIA Isaac Sim.
+JetRover explores an unmapped room, picks up the requested blocks one at a time and delivers them to a collection bin. We integrated ROS 2 navigation, wrist-mounted RGB-D sensing and SmolVLA grasping in **NVIDIA Isaac Sim**.
 
 ![JetRover collecting blocks in Isaac Sim and RViz](media/demo.gif)
 
-## ROS 2 packages
+## How JetRover collects blocks
+
+1. **Explore and locate.** JetRover builds a LiDAR map and records the positions of blocks and the bin. During exploration, it can turn directly toward a newly spotted target. For a previously mapped target, Nav2 finishes the drive to a nearby waypoint before visual alignment begins.
+2. **Align and grasp.** The rover steers using the center of the detection box and slows as wrist camera depth approaches 297 mm. SmolVLA uses the RGB image, joint positions and task instruction to control the arm and gripper.
+3. **Deliver and repeat.** The rover measures the bin's front wall. Inverse kinematics places the gripper above the opening, then lowers it for release. The rover continues to the next block or returns to its starting position.
+
+### ROS 2 packages
 
 | Package | Function |
 |---|---|
@@ -41,7 +47,9 @@ flowchart TD
 
 ## YOLO26n detection
 
-Six block classes and one bin class · 150 validation images · 145 objects
+We trained YOLO26n to detect six block classes and the collection bin. We added 300 wrist camera images from approach runs and split them by route for training and validation.
+
+Validation set · 150 images, 145 objects
 
 | Precision | Recall | mAP50 | mAP50–95 |
 |---:|---:|---:|---:|
@@ -49,7 +57,9 @@ Six block classes and one bin class · 150 validation images · 145 objects
 
 ## VLA training and grasp performance
 
-39 demonstrations · 57 episodes · 26,653 frames · 20,000 training steps per model
+We recorded 39 demonstrations across six objects, varying their orientation so the gripper could learn to grasp rectangular bricks across their short side. We paired wrist images and joint states with target commands at 30 Hz.
+
+We trained **SmolVLA, TinyVLA and VLA-0-Smol** for 20,000 steps each on the same **57 episodes (26,653 frames)**, including repeated demonstrations at 0°.
 
 ![Training loss by model](media/fig_training_loss_20k.png)
 
@@ -61,7 +71,12 @@ White brick · Mean simulated grasp and return time over 3 trials per setting
 | VLA-0-Smol | 30.97 s | 29.50 s | 24.62 s |
 | TinyVLA | Grasp failed | — | — |
 
-With asynchronous **SmolVLA**, `torch.compile` and TF32 reduced mean grasp and return time from **18.53 s to 17.89 s** on a black brick (3 trials per setting).
+### Inference optimization
+
+We selected **SmolVLA** for the shortest mean grasp and return time. The controller requests the next 50-step action chunk with 12 steps remaining, so the arm keeps moving during inference.
+
+- **SmolVLA** · With `torch.compile` and TF32, mean grasp and return time fell from **18.53 s to 17.89 s** in a separate black brick test (3 trials per setting).
+- **VLA-0-Smol** · Streaming each action as soon as it was complete reduced mean time by **20.5%** compared with synchronous execution on the white brick.
 
 ## License and credits
 
