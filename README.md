@@ -73,10 +73,39 @@ White brick · Mean simulated grasp and return time over 3 trials per setting
 
 ### Inference optimization
 
-We selected **SmolVLA** for the shortest mean grasp and return time. The controller requests the next 50-step action chunk with 12 steps remaining, so the arm keeps moving during inference.
+- **SmolVLA** requested the next prediction with 12 of 50 steps remaining, overlapping inference with arm motion. This saved **0.17 s** over synchronous execution on the white brick.
+- **VLA-0-Smol** requested the next prediction with 2 of 8 steps remaining and streamed each complete action. This saved **6.35 s (20.5%)** over synchronous execution in the same test.
 
-- **SmolVLA** · With `torch.compile` and TF32, mean grasp and return time fell from **18.53 s to 17.89 s** in a separate black brick test (3 trials per setting).
-- **VLA-0-Smol** · Streaming each action as soon as it was complete reduced mean time by **20.5%** compared with synchronous execution on the white brick.
+#### SmolVLA compute optimizations
+
+Black brick · Mean of 3 trials per setting · Initial 22.2 s compilation excluded
+
+| Async configuration | Compute per chunk | Simulated grasp and return |
+|---|---:|---:|
+| Baseline | 270 ms | 18.53 s |
+| `torch.compile` | 116 ms | 18.27 s |
+| **`torch.compile` + TF32** | **109 ms** | **17.89 s** |
+
+#### Additional experiments
+
+| Experiment | Result |
+|---|---|
+| SmolVLA denoising, 10 → 5 iterations | Compute fell from 270 to 167 ms, but grasp and return time rose from 18.53 to 19.73 s. |
+| Visual token pruning | At 90% retention, SmolVLA timed out and VLA-0-Smol returned unsteadily. At 75%, both failed to approach the object. |
+| Exact-match visual feature caching | SmolVLA recorded 0/30 hits and VLA-0-Smol recorded 0/80. |
+| Reduced precision | SmolVLA paused and reversed during descent with INT8. VLA-0-Smol failed to grasp with FP8 and INT8. |
+| VLA-0-Smol speculative decoding | With 3 n-gram draft tokens, wall-clock command wait rose from 8.11 to 16.46 s and simulated grasp and return time rose from 24.62 to 28.67 s. |
+
+#### SmolVLA language decoder precision
+
+Separate experiment · Mean of 3 trials per setting
+
+| Metric | Default | BF16 | FP8 | INT8 |
+|---|---:|---:|---:|---:|
+| Peak VRAM | 1,856 MiB | 1,760 MiB | 1,746 MiB | 1,726 MiB |
+| Simulated grasp and return | 18.37 s | 18.33 s | 17.90 s | 18.73 s |
+
+**Selected configuration** — Async SmolVLA · `torch.compile` + TF32 · 10 denoising iterations · 100% visual tokens · default decoder precision
 
 ## License and credits
 
