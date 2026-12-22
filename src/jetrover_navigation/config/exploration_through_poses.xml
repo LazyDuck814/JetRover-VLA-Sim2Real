@@ -1,0 +1,26 @@
+<!-- Multi-pose navigation with costmap clearing instead of motion recovery.
+     Reference: navigation2/humble/nav2_bt_navigator/behavior_trees/
+     navigate_through_poses_w_replanning_and_recovery.xml -->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="2" name="NavigateRecovery">
+      <PipelineSequence name="PlanAndTrack">
+        <RateController hz="1.0">
+          <RecoveryNode number_of_retries="1" name="PlanningRecovery">
+            <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="GridBased"/>
+            <ClearEntireCostmap name="RefreshGlobal" service_name="global_costmap/clear_entirely_global_costmap"/>
+          </RecoveryNode>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="TrackingRecovery">
+          <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker"/>
+          <ClearEntireCostmap name="RefreshLocal" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence name="ClearAndReplan">
+        <ClearEntireCostmap name="RefreshLocalBeforeReplan" service_name="local_costmap/clear_entirely_local_costmap"/>
+        <ClearEntireCostmap name="RefreshGlobalBeforeReplan" service_name="global_costmap/clear_entirely_global_costmap"/>
+        <ComputePathThroughPoses goals="{goals}" path="{path}" planner_id="GridBased"/>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

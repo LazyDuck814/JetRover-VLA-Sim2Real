@@ -1,0 +1,10 @@
+jetrover_scan_filter:
+  ros__parameters:
+    use_sim_time: true
+    expected_frame: lidar_frame
+    # Hiwonder A1: remove this sector in lidar_frame, NOT retain it.
+    # lidar_frame yaw relative to the chassis is pi: this is the rear sector.
+    lower_angle: -1.6
+    upper_angle: 1.6
+    # Angles are normalized to [-pi, pi]; removed returns become NaN.
+    # Sensor range limits, timestamps and angular metadata remain unchanged.

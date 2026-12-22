@@ -1,0 +1,20 @@
+# Nominal setup for a 140 mm rim. Measure on hardware before powered use.
+environment: real
+distance_reference: base
+bin_distance: 0.25
+shoulder_x_m: 0.030
+inset_m: 0.050
+rim_height_m: 0.140
+above_bin_z: 0.220
+release_z_m: 0.170
+pitch_rad: 2.32
+travel_rad: [0.0, -0.837, 2.0365, 0.955, 0.0]
+lower_seconds: 5.0
+vertical_seconds: 1.5
+open_seconds: 1.0
+return_seconds: 5.0
+hold_rad: 0.5
+open_rad: 1.5
+tracking_limit_rad: 0.30
+settle_tolerance_rad: 0.06
+settle_timeout_seconds: 15.0

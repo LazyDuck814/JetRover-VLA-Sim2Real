@@ -1,0 +1,114 @@
+environment: isaac
+use_sim_time: true
+ros_python: /usr/bin/python3
+vision_python: /opt/jetrover/.venv-vision/bin/python
+policy_python: /opt/jetrover/.venv-smolvla/bin/python
+checkpoint: /opt/jetrover/models/smolvla/020000/pretrained_model
+gpu: '0'
+port: 8096
+server_host: 127.0.0.1
+start_model_server: true
+output_root: ~/.ros/jetrover_bringup
+frames: {map: map, odom: odom, base: base_link, lidar: lidar_frame}
+topics:
+  cmd_vel: /cmd_vel
+  odom: /odom
+  scan_raw: /scan_raw
+  scan: /scan
+  rgb: /camera/color/image_raw
+  depth: /camera/depth/image_raw
+  color_info: /camera/color/camera_info
+  depth_info: /camera/depth/camera_info
+  joint_states: /joint_states
+  arm_commands: /arm_joint_commands
+  clock: /clock
+  target_status: /vision/target_status
+  nav_velocity: /jetrover_bringup/navigation_velocity
+  approach_velocity: /jetrover_bringup/approach_velocity
+  velocity_source: /mission/velocity_source
+initial_spin: false
+filter_scan: true
+target_class: redblock
+trashbox_class: trashbox
+collection:
+  enabled: true
+  object_standoff: 0.55
+  bin_standoff: 0.70
+  bin_distance: 0.25  # base_link X to the visible bin wall
+  drop_config: package://jetrover_manipulation/config/bin_drop_isaac.yaml
+  approach_rgb_margin: 0.10
+  bin_rgb_margin: 0.03
+  bin_approach:
+    distance_reference: base
+    base_tolerance: 0.012
+    turn_speed: 1.80
+    align_turn_speed: 0.90
+    min_turn_speed: 0.50
+    direct_turn_accel: 14.0
+    forward_speed: 0.42
+    crawl_speed: 0.06
+    linear_accel: 1.8
+    slowdown_distance: 0.16
+    center_margin: 0.02
+    drive_center_margin: 0.02
+target_handover:
+  horizontal_margin: 0.25
+  top_margin: 0.10
+  confirm_seconds: 0.0
+  confirm_frames: 1
+detector_device: '0'
+detector_confidence: 0.25
+detector_depth:
+  sync_slop_sec: 0.10
+  trashbox_center_offset_m: 0.05
+  trashbox_confirm_sec: 0.0
+  object_confirm_sec: 0.0
+  depth_wait_wall_sec: 0.05
+  depth_use_grasp_roi: true
+  min_depth_m: 0.0
+  max_depth_m: 5.0
+  min_depth_pixels: 10
+approach:
+  lost_target_timeout: 15.0
+  turn_speed: 1.80
+  align_turn_speed: 0.85
+  min_turn_speed: 0.65
+  direct_turn_accel: 10.0
+  forward_speed: 0.30
+  crawl_speed: 0.0375
+  linear_accel: 1.0
+  distance_reference: camera
+  distance: 0.297
+  camera_depth_offset: 0.0
+  slowdown_distance: 0.16
+  wrist_goal: 1.19380
+  wrist_start_x: 1.0
+  wrist_base_stop_x: 0.50
+  center_margin: 0.008
+  drive_center_margin: 0.045
+  velocity_mode: direct
+travel_pose:
+  wrist_rad: 0.955
+grasp:
+  seconds: 60.0
+  hold_after_return: true
+  pregrasp_adjust: false
+  chunk_steps: 50
+  seed: 42
+  prompt: Pick up the red cube, return to the home pose, and hold it.
+  gripper_max: 1.5
+  ros_joint_names: [joint1, joint2, joint3, joint4, joint5, r_joint]
+timeouts:
+  startup: 240.0
+  service: 30.0
+  stop: 60.0
+  carry: 300.0
+  grasp: 700.0
+  return: 1000.0
+  place: 650.0
+  detector: 15.0
+velocity_timeout: 2.0
+placement:
+  open_rad: 1.25
+  lower_seconds: 10.0
+  return_seconds: 10.0

@@ -1,0 +1,9 @@
+# Arm angles and hardware servo pulse calibration.
+gripper: {open_rad: 1.5, closed_rad: 0.5, open_pulse: 200, closed_pulse: 540}
+command_topic: /jetrover/arm/commands
+state_topic: /jetrover/arm/joint_states
+clock_topic: /jetrover/arm/clock
+servo_topic: /servo_controller
+feedback_service: /ros_robot_controller/bus_servo/get_state
+command_duration: 0.04
+feedback_period: 0.1

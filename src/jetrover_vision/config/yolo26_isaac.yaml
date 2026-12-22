@@ -1,0 +1,22 @@
+jetrover_detector:
+  ros__parameters:
+    use_sim_time: true
+    model_path: ''
+    target_class: redblock
+    device: cpu
+    confidence: 0.30
+    imgsz: 640
+    max_inference_hz: 10.0
+    rgb_topic: /camera/color/image_raw
+    depth_topic: /camera/depth/image_raw
+    color_info_topic: /camera/color/camera_info
+    depth_info_topic: /camera/depth/camera_info
+    base_frame: base_link
+    use_depth: true
+    sync_slop_sec: 0.05
+    depth_wait_wall_sec: 0.75
+    max_observation_age_sec: 0.3
+    min_depth_m: 0.2
+    max_depth_m: 2.5
+    min_depth_pixels: 3
+    jpeg_quality: 80

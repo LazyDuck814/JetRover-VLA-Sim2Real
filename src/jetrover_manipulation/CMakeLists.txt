@@ -1,0 +1,16 @@
+cmake_minimum_required(VERSION 3.8)
+project(jetrover_manipulation)
+find_package(ament_cmake REQUIRED)
+install(FILES LICENSE DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/policy_server.py DESTINATION lib/${PROJECT_NAME} RENAME policy_server)
+install(PROGRAMS scripts/grasp_client.py DESTINATION lib/${PROJECT_NAME} RENAME grasp_client)
+install(PROGRAMS scripts/place_client.py DESTINATION lib/${PROJECT_NAME} RENAME place_client)
+install(FILES scripts/place_plan.py scripts/place_geometry.py scripts/floor_geometry.json DESTINATION lib/${PROJECT_NAME})
+install(FILES scripts/package_runtime.py scripts/pregrasp_adjust.py scripts/grasp_descent.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/real_arm_adapter.py DESTINATION lib/${PROJECT_NAME} RENAME real_arm_adapter)
+
+install(PROGRAMS scripts/travel_pose.py DESTINATION lib/${PROJECT_NAME} RENAME travel_pose)
+install(FILES scripts/servo_mapping.py DESTINATION lib/${PROJECT_NAME})
+
+ament_package()

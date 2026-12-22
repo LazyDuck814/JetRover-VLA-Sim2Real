@@ -1,0 +1,31 @@
+# Launch configuration, not a ROS --params-file.
+# External weights/environment paths are deployment settings; no tools dependency.
+checkpoint: /opt/jetrover/models/smolvla/020000/pretrained_model
+policy_python: /opt/jetrover/.venv-smolvla/bin/python
+ros_python: /usr/bin/python3
+gpu: '0'
+server_host: 127.0.0.1
+port: 8096
+server_timeout: 180.0
+output: ~/.ros/jetrover_manipulation
+prompt: Pick up the red cube, return to the home pose, and hold it.
+seconds: 60.0
+hold_after_return: true
+pregrasp_adjust: false
+chunk_steps: 50
+inference_steps: 10
+async_inference: true
+smolvla_compile: true
+smolvla_tf32: true
+smolvla_decoder_bf16: false
+seed: 42
+sync_timeout: 10.0
+image_topic: /camera/color/image_raw
+joint_topic: /joint_states
+clock_topic: /clock
+command_topic: /arm_joint_commands
+# Model vector order is fixed. ROS names below correspond in the SAME order.
+model_joint_names: [joint1, joint2, joint3, joint4, joint5, r_joint]
+ros_joint_names: [joint1, joint2, joint3, joint4, joint5, r_joint]
+# Allowed upper bound, not a forced opening command. Policy predicts open/close.
+gripper_max: 1.5

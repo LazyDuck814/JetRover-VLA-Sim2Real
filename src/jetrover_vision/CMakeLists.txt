@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.8)
+project(jetrover_vision)
+find_package(ament_cmake REQUIRED)
+install(FILES LICENSE DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch config weights DESTINATION share/${PROJECT_NAME})
+install(PROGRAMS scripts/detector.py DESTINATION lib/${PROJECT_NAME} RENAME detect_yolo26)
+install(PROGRAMS scripts/align_target.py DESTINATION lib/${PROJECT_NAME} RENAME align_target)
+install(FILES scripts/geometry.py scripts/landmark_map.py scripts/approach_controller.py scripts/approach_wrist.py
+  scripts/approach_status.py scripts/approach_velocity.py DESTINATION lib/${PROJECT_NAME})
+ament_package()

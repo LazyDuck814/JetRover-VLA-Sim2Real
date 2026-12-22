@@ -1,0 +1,130 @@
+# Hardware topic defaults from the original workspace; deployment paths are editable.
+environment: real
+use_sim_time: false
+ros_python: /usr/bin/python3
+vision_python: /opt/jetrover/.venv-smolvla/bin/python
+policy_python: /opt/jetrover/.venv-smolvla/bin/python
+checkpoint: /opt/jetrover/models/smolvla/020000/pretrained_model
+gpu: '0'
+port: 8096
+server_host: 127.0.0.1
+start_model_server: true
+output_root: ~/.ros/jetrover_bringup
+frames:
+  map: map
+  odom: odom
+  base: base_footprint
+  lidar: lidar_frame
+topics:
+  cmd_vel: /controller/cmd_vel
+  odom: /odom
+  scan_raw: /scan
+  scan: /scan
+  rgb: /depth_cam/rgb/image_raw
+  depth: /depth_cam/depth/image_raw
+  color_info: /depth_cam/rgb/camera_info
+  depth_info: /depth_cam/depth/camera_info
+  joint_states: /jetrover/arm/joint_states
+  arm_commands: /jetrover/arm/commands
+  clock: /jetrover/arm/clock
+  target_status: /vision/target_status
+  nav_velocity: /jetrover_bringup/navigation_velocity
+  approach_velocity: /jetrover_bringup/approach_velocity
+  velocity_source: /mission/velocity_source
+filter_scan: false
+initial_spin: false
+target_class: redblock
+trashbox_class: trashbox
+collection:
+  enabled: true
+  object_standoff: 0.55
+  bin_standoff: 0.70
+  bin_distance: 0.25  # Front wall X in base_footprint, not optical depth.
+  bin_approach:
+    distance_reference: base
+    base_tolerance: 0.012
+    forward_speed: 0.04
+  drop_config: package://jetrover_manipulation/config/bin_drop_real.yaml
+target_handover:
+  horizontal_margin: 0.075
+  top_margin: 0.05
+  confirm_seconds: 0.0
+  confirm_frames: 1
+# Keep YOLO running on Jetson CUDA through the mission.
+detector_model_path: ''  # Empty selects jetrover_vision/weights/best.pt
+detector_device: '0'
+detector_max_inference_hz: 30.0
+# Measure around the grasp point using an area sized to the detection box.
+detector_depth:
+  depth_wait_wall_sec: 0.0
+  depth_use_grasp_roi: true
+  min_depth_m: 0.0
+  max_depth_m: 5.0
+  min_depth_pixels: 10
+motion:
+  linear_speed: 0.12
+  angular_speed: 0.55
+  smoother_linear_speed: 0.14
+  linear_accel: 0.8
+  angular_accel: 1.6
+  linear_decel: 0.8
+  angular_decel: 1.6
+  behavior_max_rotational_vel: 1.0
+  behavior_min_rotational_vel: 0.4
+  behavior_rotational_acc_lim: 3.2
+approach:
+  lost_target_timeout: 4.0
+  turn_speed: 0.16
+  align_turn_speed: 0.12
+  forward_speed: 0.06
+  distance_reference: camera
+  distance: 0.296
+  camera_depth_offset: 0.0
+  slowdown_distance: 0.06
+  wrist_goal: 1.19380
+  wrist_base_stop_x: 0.30
+  center_margin: 0.02
+  # Use the camera approach path for ranging and alignment.
+  velocity_mode: direct
+travel_pose:
+  wrist_pulse: 272
+placement:
+  home_rad: [0.0, -0.837, 2.0365, 1.1917, 0.0]
+  align_seconds: 2.0
+  align_max_speed_rad_s: 0.25
+  tracking_limit_rad: 0.30
+  settle_tolerance_rad: 0.08
+  settle_timeout_seconds: 15.0
+grasp:
+  seconds: 60.0
+  hold_after_return: true
+  async_inference: true
+  smolvla_compile: true
+  smolvla_tf32: true
+  smolvla_decoder_bf16: false
+  server_timeout: 180.0
+  sync_timeout: 10.0
+  chunk_steps: 50
+  inference_steps: 10
+  seed: 42
+  prompt: Pick up the red cube, return to the home pose, and hold it.
+  gripper_max: 1.5
+  pregrasp_adjust: false
+  ros_joint_names:
+  - joint1
+  - joint2
+  - joint3
+  - joint4
+  - joint5
+  - r_joint
+timeouts:
+  startup: 240.0
+  service: 30.0
+  stop: 60.0
+  approach: 600.0
+  carry: 300.0
+  grasp: 700.0
+  return: 1000.0
+  place: 650.0
+  detector: 15.0
+velocity_timeout: 2.0

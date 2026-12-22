@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>jetrover_manipulation</name>
+  <version>0.1.0</version>
+  <description>Runs SmolVLA inference, arm and gripper control, transport poses and bin placement with a hardware servo adapter.</description>
+  <maintainer email="276947748+LazyDuck814@users.noreply.github.com">JetRover project</maintainer>
+  <license>AGPL-3.0-only</license>
+  <buildtool_depend>ament_cmake</buildtool_depend>
+  <exec_depend>ament_index_python</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>python3-numpy</exec_depend>
+  <exec_depend>python3-pil</exec_depend>
+  <exec_depend>python3-yaml</exec_depend>
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>rosgraph_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <!-- Required by the physical JetRover profile. -->
+  <exec_depend>ros_robot_controller_msgs</exec_depend>
+  <exec_depend>servo_controller_msgs</exec_depend>
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

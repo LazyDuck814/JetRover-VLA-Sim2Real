@@ -1,0 +1,42 @@
+<!-- Keep a valid path for the same goal. Explicitly recompute during recovery.
+     Sources: Jazzy valid-path reuse and replanning/clearing recovery trees.
+     No BackUp, forced spin, blind drive, or wait recovery. -->
+<root BTCPP_format="4" main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="2" name="NavigateRecovery">
+      <PipelineSequence name="PlanAndTrack">
+        <RateController hz="1.0">
+          <Fallback name="KeepValidPathOrReplan">
+            <ReactiveSequence name="KeepPathForUnchangedGoal">
+              <Inverter><GlobalUpdatedGoal/></Inverter>
+              <IsPathValid path="{path}"/>
+            </ReactiveSequence>
+            <RecoveryNode number_of_retries="1" name="PlanningRecovery">
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+              <Sequence>
+                <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+                <ClearEntireCostmap name="RefreshGlobal" service_name="global_costmap/clear_entirely_global_costmap"/>
+              </Sequence>
+            </RecoveryNode>
+          </Fallback>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="TrackingRecovery">
+          <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker" progress_checker_id="progress_checker" error_code_id="{follow_path_error_code}"/>
+          <Sequence>
+            <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+            <ClearEntireCostmap name="RefreshLocal" service_name="local_costmap/clear_entirely_local_costmap"/>
+          </Sequence>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence name="ClearAndReplan">
+        <Fallback>
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+          <WouldAPlannerRecoveryHelp error_code="{compute_path_error_code}"/>
+        </Fallback>
+        <ClearEntireCostmap name="RefreshLocalBeforeReplan" service_name="local_costmap/clear_entirely_local_costmap"/>
+        <ClearEntireCostmap name="RefreshGlobalBeforeReplan" service_name="global_costmap/clear_entirely_global_costmap"/>
+        <ComputePathToPose name="ReplanAfterFailure" goal="{goal}" path="{path}" planner_id="GridBased" error_code_id="{compute_path_error_code}"/>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,19 @@
+<root BTCPP_format="4" main_tree_to_execute="IsaacRecovery">
+  <include path="exploration_nav.xml"/>
+  <BehaviorTree ID="IsaacRecovery">
+    <RecoveryNode name="RetreatIfBlocked" number_of_retries="1">
+      <SubTree ID="MainTree" _autoremap="true"/>
+      <Sequence>
+        <Fallback>
+          <!-- Jazzy ComputePathToPose.START_OCCUPIED only. -->
+          <AreErrorCodesPresent error_code="{compute_path_error_code}" error_codes_to_check="205"/>
+          <WouldAControllerRecoveryHelp error_code="{follow_path_error_code}"/>
+        </Fallback>
+        <BackUp server_name="collision_retreat" backup_dist="0.15" backup_speed="0.08"
+                time_allowance="5.0" error_code_id="{backup_error_code}"/>
+        <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"
+                           error_code_id="{compute_path_error_code}"/>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>

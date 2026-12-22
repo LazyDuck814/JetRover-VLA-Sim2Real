@@ -1,0 +1,30 @@
+<!-- Humble-compatible path reuse and clearing/replanning recovery. -->
+<root main_tree_to_execute="MainTree">
+  <BehaviorTree ID="MainTree">
+    <RecoveryNode number_of_retries="2" name="NavigateRecovery">
+      <PipelineSequence name="PlanAndTrack">
+        <RateController hz="1.0">
+          <Fallback name="KeepValidPathOrReplan">
+            <ReactiveSequence name="KeepPathForUnchangedGoal">
+              <Inverter><GlobalUpdatedGoal/></Inverter>
+              <IsPathValid path="{path}"/>
+            </ReactiveSequence>
+            <RecoveryNode number_of_retries="1" name="PlanningRecovery">
+              <ComputePathToPose goal="{goal}" path="{path}" planner_id="GridBased"/>
+              <ClearEntireCostmap name="RefreshGlobal" service_name="global_costmap/clear_entirely_global_costmap"/>
+            </RecoveryNode>
+          </Fallback>
+        </RateController>
+        <RecoveryNode number_of_retries="1" name="TrackingRecovery">
+          <FollowPath path="{path}" controller_id="FollowPath" goal_checker_id="general_goal_checker"/>
+          <ClearEntireCostmap name="RefreshLocal" service_name="local_costmap/clear_entirely_local_costmap"/>
+        </RecoveryNode>
+      </PipelineSequence>
+      <Sequence name="ClearAndReplan">
+        <ClearEntireCostmap name="RefreshLocalBeforeReplan" service_name="local_costmap/clear_entirely_local_costmap"/>
+        <ClearEntireCostmap name="RefreshGlobalBeforeReplan" service_name="global_costmap/clear_entirely_global_costmap"/>
+        <ComputePathToPose name="ReplanAfterFailure" goal="{goal}" path="{path}" planner_id="GridBased"/>
+      </Sequence>
+    </RecoveryNode>
+  </BehaviorTree>
+</root>
