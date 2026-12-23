@@ -105,7 +105,7 @@ All SmolVLA runs used `torch.compile` and TF32. Only decoder precision varied. P
 | Visual token pruning (90% / 75%) | At 90%, SmolVLA timed out (60 s) and VLA-0-Smol returned unsteadily. At 75%, both models failed to approach. We **kept 100% of the visual tokens**. |
 | Exact-match visual feature cache | The cache recorded no hits across 30 SmolVLA and 80 VLA-0-Smol lookups on wrist images. |
 | Low-bit quantization | SmolVLA paused and reversed during descent with INT8. VLA-0-Smol failed to grasp with FP8 and INT8. We **kept the default precision**. |
-| VLA-0-Smol speculative decoding | With three n-gram draft tokens, the brick experiment recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
+| VLA-0-Smol speculative decoding | With three n-gram draft tokens, the experiment recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
 
 
 ---
