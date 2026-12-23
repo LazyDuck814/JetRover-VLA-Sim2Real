@@ -4,7 +4,7 @@
 
 `ROS 2 Jazzy` · `NVIDIA Isaac Sim` · `Nav2` · `SLAM Toolbox` · `YOLO26n` · `SmolVLA` · `PyTorch`
 
-JetRover가 사전 지도 없이 실내를 탐색하고, 지정한 물체와 큐브를 하나씩 수거통에 넣은 뒤 출발점으로 복귀합니다.
+JetRover가 사전 지도 없이 실내를 탐색하고, 지정한 블록을 하나씩 수거통에 넣은 뒤 출발점으로 복귀합니다.
 
 ROS 2에서 탐색과 주행, 카메라 기반 정렬을 처리하고 **SmolVLA**가 손목 영상과 관절 상태, 언어 지시를 바탕으로 집기 동작을 생성합니다.
 
