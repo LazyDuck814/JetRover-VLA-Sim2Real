@@ -17,7 +17,7 @@ The ROS 2 stack handles exploration, navigation and visual alignment. **SmolVLA*
 - **End-to-end autonomous pipeline** — We integrated SLAM mapping, frontier exploration, RGB-D visual alignment, asynchronous SmolVLA grasping, numerical IK bin placement and return to the starting point in NVIDIA Isaac Sim with ROS 2 Jazzy.
 - **YOLO26n detection** — The detector reached **98.3%** mAP50 and 84.7% mAP50–95 across seven classes, including the bin.
 - **Grasp dataset** — 39 demonstrations at varying orientations yielded **57 episodes and 26,653 frames** for all three policies.
-- **Inference optimization** — Asynchronous SmolVLA with `torch.compile` and TF32 averaged **17.89 s** to grasp a black brick and return the arm home.
+- **Inference optimization** — Asynchronous SmolVLA with `torch.compile` and TF32 averaged **17.89 s** to grasp a brick and return the arm home.
 
 ---
 
@@ -56,7 +56,7 @@ At each 30 Hz tick we paired the latest available image and joint state with the
 
 ![Training loss across SmolVLA, TinyVLA, and VLA-0-Smol](media/fig_training_loss_20k.png)
 
-#### Model selection · White brick
+#### Model selection
 
 | Model | Action generation | Execution | Grasp and return |
 |---|---|---|---:|
@@ -66,7 +66,7 @@ At each 30 Hz tick we paired the latest available image and joint state with the
 
 We selected **SmolVLA** based on mean simulation time for grasping and returning the arm home, excluding exploration and delivery. At 30 Hz the client requests a new chunk with 12 of 50 steps remaining. It skips the steps already executed during inference.
 
-#### SmolVLA compute optimization · Black brick
+#### SmolVLA compute optimization
 
 | Async configuration | Median inference | Grasp and return |
 |---|---:|---:|
@@ -76,10 +76,8 @@ We selected **SmolVLA** based on mean simulation time for grasping and returning
 
 The median inference time after warmup was 109 ms, excluding the initial 22.2 s compilation.
 
-<details>
-<summary><strong>Execution modes, decoder precision and additional experiments</strong></summary>
 
-#### White brick · Simulation time by execution mode
+#### Simulation time by execution mode
 
 | Model | Sync | Async | Streaming Async |
 |---|---:|---:|---:|
@@ -87,7 +85,7 @@ The median inference time after warmup was 109 ms, excluding the initial 22.2 s 
 | VLA-0-Smol (8) | 30.97 s | 29.50 s | **24.62 s** |
 | TinyVLA | Grasp failed | — | — |
 
-#### Decoder precision and GPU memory · Black brick
+#### Decoder precision and GPU memory
 
 | Model and runtime | Decoder | Peak observed VRAM | Grasp and return |
 |---|---|---:|---:|
@@ -107,9 +105,8 @@ All SmolVLA runs used `torch.compile` and TF32. Only decoder precision varied. P
 | Visual token pruning (90% / 75%) | At 90%, SmolVLA timed out (60 s) and VLA-0-Smol returned unsteadily. At 75%, both models failed to approach. We **kept 100% of the visual tokens**. |
 | Exact-match visual feature cache | The cache recorded no hits across 30 SmolVLA and 80 VLA-0-Smol lookups on wrist images. |
 | Low-bit quantization | SmolVLA paused and reversed during descent with INT8. VLA-0-Smol failed to grasp with FP8 and INT8. We **kept the default precision**. |
-| VLA-0-Smol speculative decoding | With three n-gram draft tokens, the black brick experiment recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
+| VLA-0-Smol speculative decoding | With three n-gram draft tokens, the brick experiment recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
 
-</details>
 
 ---
 
