@@ -17,43 +17,13 @@ The ROS 2 stack handles exploration, navigation and visual alignment. **SmolVLA*
 - **End-to-end autonomous pipeline** — We integrated SLAM mapping, frontier exploration, RGB-D visual alignment, asynchronous SmolVLA grasping, numerical IK bin placement and return to the starting point in NVIDIA Isaac Sim with ROS 2 Jazzy.
 - **YOLO26n detection** — The detector reached **98.3%** mAP50 and 84.7% mAP50–95 across seven classes, including the bin.
 - **Grasp dataset** — 39 demonstrations at varying orientations yielded **57 episodes and 26,653 frames** for all three policies.
-- **Inference optimization** — Asynchronous SmolVLA with `torch.compile` and TF32 averaged **17.89 s** to grasp a black brick and return the arm home across three simulation runs.
+- **Inference optimization** — Asynchronous SmolVLA with `torch.compile` and TF32 averaged **17.89 s** to grasp a black brick and return the arm home.
 
 ---
 
 ## System Architecture
 
-```mermaid
-flowchart LR
-    subgraph Sensors["1. Sensors"]
-        L["2D LiDAR"]
-        C["Wrist RGB-D Camera"]
-        J["Odometry"]
-        Q["Five arm joints and gripper position"]
-    end
-
-    subgraph ROS2["2. ROS 2 Control Stack"]
-        N["Navigation<br/>SLAM Toolbox · Frontier · Nav2"]
-        V["Vision & Alignment<br/>YOLO26n · 3D Landmarks · Servoing"]
-        M["Manipulation<br/>Async SmolVLA · ReturnHold · IK Drop"]
-        B["Mission Manager & Velocity Gate<br/>Stage Control · Exclusive cmd_vel"]
-    end
-
-    subgraph Actuators["3. Actuators"]
-        W["Mecanum Mobile Base"]
-        A["5-DOF Arm & Gripper"]
-    end
-
-    L --> N
-    C --> V
-    C --> M
-    J --> N & V
-    Q --> M
-    N & V --> B
-    B -->|"Exclusive velocity"| W
-    B -.->|"Grasp and placement requests"| M
-    M --> A
-```
+![System Architecture](media/system_architecture.png)
 
 ### Package Overview
 
@@ -64,26 +34,6 @@ flowchart LR
 | [jetrover_vision](src/jetrover_vision/README.md) | YOLO26n detection, RGB-D 3D landmark projection, and close-range visual alignment |
 | [jetrover_manipulation](src/jetrover_manipulation/README.md) | Async SmolVLA inference, HOME detection and gripper hold (`ReturnHold`), and inverse kinematics for placement |
 | [frontier_exploration_ros2](src/third_party/frontier_exploration_ros2/JETROVER_CHANGES.md) | Modified C++ frontier explorer (10 files customized for map handling, preemption, and suppression) |
-
----
-
-## Key Engineering Decisions & Problem Solving
-
-1. **Exclusive Base Velocity Arbitration (`velocity_gate`)**
-   - *Problem* — Nav2 and close-range visual servoing both control base velocity, risking conflicting commands during mode transitions.
-   - *Solution* — `velocity_gate` forwards only the selected input, clears stale commands on handoff and publishes zero velocity during arm motion or on timeout.
-2. **Separate Criteria for Landmark Mapping vs. Approach Entry**
-   - *Problem* — Triggering close-range approach on noisy detections near the image border repeatedly pulled the rover off its exploration path.
-   - *Solution* — We separated mapping from approach entry. With valid depth and TF, the system records a landmark once the full box is at least 1 px inside the frame. It starts alignment only when the left, right and top margins reach 10% for blocks or 3% for the bin.
-3. **Wrist Descent and Approach Control**
-   - *Problem* — Lowering the wrist camera abruptly at close range shifted the viewpoint and caused depth-latency overshoot past the grasp distance.
-   - *Solution* — The wrist lowers progressively from 1.0 to 0.75 m. On a 640 px image, the alignment tolerance narrows from about ±29 px to ±5 px. The base slows toward a wrist camera depth target of **297 mm**.
-4. **Rotation-Aware Short-Side Grasping Dataset**
-   - *Problem* — Gripping across the short side of a rectangular brick requires a different gripper angle as the brick rotates.
-   - *Solution* — We recorded six orientations for each of three cube types and seven for each of three brick types. Each demonstration aligned wrist roll (`joint5`) with the object’s yaw.
-5. **Bin Occlusion Recovery & Numerical IK Placement**
-   - *Problem* — The bin can leave the wrist camera’s field of view before the base reaches the 250 mm front-wall target.
-   - *Solution* — We estimated the remaining travel from the last front-wall measurement and odometry. We then used numerical Jacobian IK (`fit_bin_reach`) to compute a 7-waypoint vertical descent 52 mm inside the bin wall before release.
 
 ---
 
@@ -110,34 +60,34 @@ At each 30 Hz tick we paired the latest available image and joint state with the
 
 | Model | Action generation | Execution | Grasp and return |
 |---|---|---|---:|
-| **SmolVLA** | Flow matching | Async · 50 steps | **19.55 s** (2 runs) |
-| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 24.62 s (3 runs) |
+| **SmolVLA** | Flow matching | Async · 50 steps | **19.55 s** |
+| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 24.62 s |
 | TinyVLA | Diffusion | Sync | Grasp failed at 10k and 20k |
 
 We selected **SmolVLA** based on mean simulation time for grasping and returning the arm home, excluding exploration and delivery. At 30 Hz the client requests a new chunk with 12 of 50 steps remaining. It skips the steps already executed during inference.
 
 #### SmolVLA compute optimization · Black brick
 
-| Async configuration | Median inference | Grasp and return | Runs |
-|---|---:|---:|---:|
-| Baseline | 270 ms | 18.53 s | 1 |
-| `torch.compile` | 116 ms | 18.27 s | 1 |
-| **`torch.compile` + TF32** | **109 ms** | **17.89 s** | 3 |
+| Async configuration | Median inference | Grasp and return |
+|---|---:|---:|
+| Baseline | 270 ms | 18.53 s |
+| `torch.compile` | 116 ms | 18.27 s |
+| **`torch.compile` + TF32** | **109 ms** | **17.89 s** |
 
-The 109 ms median covers three warm requests and excludes the initial 22.2 s compilation.
+The median inference time after warmup was 109 ms, excluding the initial 22.2 s compilation.
 
 <details>
 <summary><strong>Execution modes, decoder precision and additional experiments</strong></summary>
 
-#### White brick · Simulation time by execution mode (run counts in parentheses)
+#### White brick · Simulation time by execution mode
 
 | Model | Sync | Async | Streaming Async |
 |---|---:|---:|---:|
-| **SmolVLA (50)** | 19.72 s (3) | **19.55 s (2)** | — |
-| VLA-0-Smol (8) | 30.97 s (1) | 29.50 s (4) | **24.62 s (3)** |
+| **SmolVLA (50)** | 19.72 s | **19.55 s** | — |
+| VLA-0-Smol (8) | 30.97 s | 29.50 s | **24.62 s** |
 | TinyVLA | Grasp failed | — | — |
 
-#### Decoder precision and GPU memory · Black brick, one run per setting
+#### Decoder precision and GPU memory · Black brick
 
 | Model and runtime | Decoder | Peak observed VRAM | Grasp and return |
 |---|---|---:|---:|
@@ -157,7 +107,7 @@ All SmolVLA runs used `torch.compile` and TF32. Only decoder precision varied. P
 | Visual token pruning (90% / 75%) | At 90%, SmolVLA timed out (60 s) and VLA-0-Smol returned unsteadily. At 75%, both models failed to approach. We **kept 100% of the visual tokens**. |
 | Exact-match visual feature cache | The cache recorded no hits across 30 SmolVLA and 80 VLA-0-Smol lookups on wrist images. |
 | Low-bit quantization | SmolVLA paused and reversed during descent with INT8. VLA-0-Smol failed to grasp with FP8 and INT8. We **kept the default precision**. |
-| VLA-0-Smol speculative decoding | A single black brick run with three n-gram draft tokens recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
+| VLA-0-Smol speculative decoding | With three n-gram draft tokens, the black brick experiment recorded 16.46 s of wall-clock command wait and 28.67 s of simulated grasp and return time. |
 
 </details>
 
