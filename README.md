@@ -61,7 +61,7 @@ At each 30 Hz tick we paired the latest available image and joint state with the
 | Model | Action generation | Execution | Grasp and return |
 |---|---|---|---:|
 | **SmolVLA** | Flow matching | Async · 50 steps | **19.55 s** |
-| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 24.62 s |
+| VLA-0-Smol | Autoregressive numeric tokens | Streaming async · 8 steps | 24.62 s |
 | TinyVLA | Diffusion | Sync | Grasp failed at 10k and 20k |
 
 We selected **SmolVLA** based on mean simulation time for grasping and returning the arm home, excluding exploration and delivery. At 30 Hz the client requests a new chunk with 12 of 50 steps remaining. It skips the steps already executed during inference.
@@ -124,7 +124,6 @@ All SmolVLA runs used `torch.compile` and TF32. Only decoder precision varied. P
 ## License & Third-Party Credits
 
 - **Original code & configuration**: [AGPL-3.0-only](LICENSE)
-- **Media assets (`media/`)**: All Rights Reserved (excluded from AGPL-3.0)
 
 | Project | License | Usage / Notes |
 |---|---|---|
