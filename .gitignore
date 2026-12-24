@@ -1,0 +1,21 @@
+# ROS 2
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Weights & Rosbag
+*.pt
+*.pth
+*.safetensors
+*.bag
+*.db3
+*.mcap
+
+# Env & IDE
+.env
+.vscode/
