@@ -54,10 +54,7 @@ Validation set · 150 images, 145 objects · **1.8 ms/image**
 
 ### 2. Three-Model VLA Comparison (20,000 Steps)
 
-We recorded each scenario once to avoid overrepresenting 0° grasps. The **12 cube and 21 brick demonstrations** yielded 16,213 frames at 30 Hz.
-
-- **Cubes** — We recorded 0° and ±30° for all three colors. To reduce bias toward one wrist rotation direction, we added +45° for red and green and −45° for blue.
-- **Bricks** — We recorded 0°, ±30°, ±45° and ±60° for each color so the wrist could rotate in either direction to align with the short side.
+The **12 cube and 21 brick demonstrations** yielded 16,213 frames at 30 Hz.
 
 Each frame pairs a wrist RGB image, joint state and object-specific language instruction with six target angles in radians for the five arm joints and the gripper. We exported the same 33 episodes to LeRobot for SmolVLA and VLA-0-Smol and to HDF5 for TinyVLA.
 
@@ -71,7 +68,7 @@ Each frame pairs a wrist RGB image, joint state and object-specific language ins
 
 #### Model selection · White brick
 
-We used the loss curves to assess convergence within each model. To compare inference and execution on an RTX 6000 Ada, we used one white brick, identical starting conditions and a fixed seed (`42`). This comparison excludes generalization across object orientations.
+To compare inference and execution on an RTX 6000 Ada, we used one white brick, identical starting conditions and a fixed seed (`42`). This comparison excludes generalization across object orientations.
 
 A trial succeeded if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
 
@@ -95,7 +92,7 @@ SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA**
 | VLA-0-Smol | Async | 26.202 ± 0.731 s | 38.399 ± 0.799 s |
 | VLA-0-Smol | Streaming async | 21.090 ± 0.549 s | 15.635 ± 0.684 s |
 
-All five configurations succeeded in 10/10 trials. Command wait sums the time the controller spent waiting for actions in each trial. The wall clock and simulation clock advance at different rates, so these durations are not additive.
+All five configurations succeeded in 10/10 trials. Command wait sums the time the controller spent waiting for actions in each trial.
 
 - **SmolVLA** — Synchronous control finishes all 50 steps before requesting the next chunk. Overlapping inference with motion reduced command wait by **89.3%**.
 - **VLA-0-Smol** — Streaming delivers the first complete set of joint and gripper targets while the remaining steps of the eight-step chunk are still being generated. Compared with synchronous control, command wait fell by **68.6%** and simulated grasp time by **25.0%**.
