@@ -77,10 +77,10 @@ Grasp time runs from the start of the grasp to the arm’s return home on the si
 | Model | Action generation | Execution | Success | Grasp and return | Peak VRAM |
 |---|---|---|---:|---:|---:|
 | **SmolVLA** | Flow matching | Async · 50 steps | 100% (10/10) | **17.360 ± 0.397 s** | 1,760 MiB |
-| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 100% (10/10) | 21.090 ± 0.549 s | 3,892 MiB |
+| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 100% (10/10) | 21.427 ± 0.649 s | 3,892 MiB |
 | TinyVLA | Diffusion | Sync · 10 steps | Approach failed | 60 s timeout | — |
 
-SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA** because it finished **3.730 s sooner** on average and used **2,132 MiB less** peak VRAM in these configurations. TinyVLA could not follow the approach trajectory within the time limit.
+SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA** because it finished **4.067 s sooner** on average and used **2,132 MiB less** peak VRAM in these configurations. TinyVLA could not follow the approach trajectory within the time limit.
 
 #### Grasp time and command wait by execution mode
 
@@ -89,13 +89,13 @@ SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA**
 | SmolVLA | Sync | 17.860 ± 0.088 s | 4.574 ± 0.026 s |
 | SmolVLA | Async | 17.360 ± 0.397 s | 0.489 ± 0.012 s |
 | VLA-0-Smol | Sync | 28.122 ± 0.862 s | 49.766 ± 1.871 s |
-| VLA-0-Smol | Async | 26.202 ± 0.731 s | 38.399 ± 0.799 s |
-| VLA-0-Smol | Streaming async | 21.090 ± 0.549 s | 15.635 ± 0.684 s |
+| VLA-0-Smol | Async | 26.340 ± 0.562 s | 40.565 ± 0.832 s |
+| VLA-0-Smol | Streaming async | 21.427 ± 0.649 s | 19.396 ± 0.985 s |
 
 All five configurations succeeded in 10/10 trials. Command wait sums the time the controller spent waiting for actions in each trial.
 
 - **SmolVLA** — Synchronous control finishes all 50 steps before requesting the next chunk. Overlapping inference with motion reduced command wait by **89.3%**.
-- **VLA-0-Smol** — Streaming delivers the first complete set of joint and gripper targets while the remaining steps of the eight-step chunk are still being generated. Compared with synchronous control, command wait fell by **68.6%** and simulated grasp time by **25.0%**.
+- **VLA-0-Smol** — Streaming delivers the first complete set of joint and gripper targets while the remaining steps of the eight-step chunk are still being generated. Compared with synchronous control, command wait fell by **61.0%** and simulated grasp time by **23.8%**.
 
 #### SmolVLA compute optimization · Async
 
@@ -114,10 +114,10 @@ All five configurations succeeded in 10/10 trials. Command wait sums the time th
 |---|---|---:|---:|---:|---:|
 | SmolVLA · async | Default | 100% (10/10) | 274.472 ± 3.074 ms | 1,760 MiB | 17.360 ± 0.397 s |
 | SmolVLA · async | FP8 | 100% (5/5) | 298.325 ± 1.230 ms | 1,746 MiB | 17.813 ± 0.325 s |
-| VLA-0-Smol · streaming async | BF16 | 100% (10/10) | 624.460 ± 7.348 ms | 3,892 MiB | 21.090 ± 0.549 s |
-| VLA-0-Smol · streaming async | FP8 | 100% (5/5) | 572.957 ± 19.169 ms | 4,144 MiB | 21.700 ± 0.359 s |
+| VLA-0-Smol · streaming async | BF16 | 100% (10/10) | 608.802 ± 3.485 ms | 3,892 MiB | 21.427 ± 0.649 s |
+| VLA-0-Smol · streaming async | FP8 | 100% (5/5) | 560.319 ± 5.395 ms | 4,144 MiB | 20.440 ± 0.601 s |
 
-FP8 saved 14 MiB on SmolVLA but increased inference latency. On VLA-0-Smol, FP8 reduced latency but used 252 MiB more VRAM. Both models took longer to grasp and moved less steadily, so we kept the default precision for SmolVLA and BF16 for VLA-0-Smol.
+SmolVLA saved 14 MiB with FP8, but inference took longer. On VLA-0-Smol, FP8 shortened grasp time by 0.987 s and used 252 MiB more VRAM. The wrist sometimes reversed direction or paused during the lift. We kept the default precision for SmolVLA and BF16 for VLA-0-Smol.
 
 Peak VRAM covers the inference processes, including memory reserved by vLLM with `gpu_memory_utilization=0.05`.
 
@@ -125,19 +125,20 @@ Peak VRAM covers the inference processes, including memory reserved by vLLM with
 
 | Experiment | Result |
 |---|---|
-| Retain 90% of visual tokens | SmolVLA opened the gripper during the return in all three trials. VLA-0-Smol succeeded in 5/5 trials at 21.980 ± 0.166 s, but motion was unstable. We kept all visual tokens. |
-| VLA-0-Smol speculative decoding | We used repeated token sequences to propose three tokens for the model to verify together. Inference latency fell to 544.977 ± 5.558 ms, but grasp time rose to 23.060 ± 0.542 s (5/5 successful). We kept standard streaming. |
+| Retain 90% of visual tokens | SmolVLA opened the gripper on the way home in all three trials (0/3). VLA-0-Smol succeeded in all five trials (21.020 ± 0.330 s). |
+| Retain 70% of visual tokens · VLA-0-Smol | Four of five trials succeeded (21.233 ± 0.594 s). Wrist rotation varied across trials. An out-of-range action token interrupted one return. |
+| VLA-0-Smol speculative decoding | We used repeated token sequences to propose three tokens for the model to verify together. Inference latency fell to 543.569 ± 5.533 ms, but grasp time rose to 22.247 ± 0.592 s (5/5 successful). We kept standard streaming. |
 
 #### Exact-match visual feature caching
 
-We reused visual features only when the wrist-camera input matched exactly. The table shows measurements from the models retrained on 33 episodes.
+We reused visual features only when the wrist-camera input matched exactly. Neither model recorded a cache hit as the camera moved with the arm.
 
-| Model | Grasp and return | Inference latency | Peak VRAM |
-|---|---:|---:|---:|
-| SmolVLA | 18.233 ± 0.424 s | 274.189 ± 1.796 ms | 1,772 MiB |
-| VLA-0-Smol | 22.033 s | 602.737 ms | 3,892 MiB |
+| Model | Cache hits / lookups | Grasp and return | Inference latency | Peak VRAM |
+|---|---:|---:|---:|---:|
+| SmolVLA | 0/30 | 18.233 ± 0.424 s | 274.189 ± 1.796 ms | 1,772 MiB |
+| VLA-0-Smol | 0/84 | 21.767 s | 612.770 ms | 3,892 MiB |
 
-Because the wrist camera moves continuously with the arm, identical inputs rarely occur, and caching did not shorten average grasp time for either model. A separate earlier experiment recorded no cache hits for SmolVLA (0/30) or VLA-0-Smol (0/80).
+The VLA-0-Smol cache results come from a single grasp trial.
 
 #### Selected configuration
 
