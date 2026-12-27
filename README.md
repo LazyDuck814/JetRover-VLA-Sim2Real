@@ -25,6 +25,8 @@ The ROS 2 stack handles exploration, navigation and visual alignment. **SmolVLA*
 
 ![System Architecture](media/system_architecture.png)
 
+Once the robot maps the bin, the mission manager selects a requested object. Nav2 drives toward its mapped position, then `velocity_gate` gives the wrist-camera alignment controller exclusive control of the base. SmolVLA handles the grasp. At the bin, the arm follows seven waypoints computed with inverse kinematics to lower and release the object.
+
 ### Package Overview
 
 | Package | Role |
@@ -52,13 +54,17 @@ Validation set · 150 images, 145 objects · **1.8 ms/image**
 
 ### 2. Three-Model VLA Comparison (20,000 Steps)
 
-We recorded 12 cube and 21 brick demonstrations at 30 Hz. Each cube color appears at 0°, ±30° and either +45° or −45°. Each brick color appears at 0°, ±30°, ±45° and ±60°. We exported the same recordings to LeRobot for SmolVLA and VLA-0-Smol and to HDF5 for TinyVLA.
+We recorded **12 cube and 21 brick demonstrations** at 30 Hz. For each cube color, we used 0°, ±30° and one 45° orientation (+45° for red and green, −45° for blue). For rectangular bricks, we included both directions at 30°, 45° and 60° alongside 0° so the wrist could align with the short side.
+
+Each frame pairs a wrist image and joint state with six targets in radians — five arm joints and the gripper. We exported the same 33 episodes to LeRobot for SmolVLA and VLA-0-Smol and to HDF5 for TinyVLA.
 
 ![Training loss across SmolVLA, TinyVLA, and VLA-0-Smol](media/fig_training_loss_20k.png)
 
 #### Model selection · White brick
 
-We evaluated the 20K checkpoints in Isaac Sim on an RTX 6000 Ada. Times cover the grasp through the arm’s return home, excluding navigation and delivery. We report the mean ± sample standard deviation.
+Each policy uses a different loss function, so we compared how well the 20K checkpoints picked up the same white brick in Isaac Sim on an RTX 6000 Ada. A trial succeeded if the arm returned home holding the brick within 60 s.
+
+Grasp time runs from the start of the grasp to the arm’s return home on the simulation clock. It excludes exploration and delivery. We report the mean ± sample standard deviation across successful trials. For inference latency, we first took the median request latency within each trial.
 
 | Model | Action generation | Execution | Success | Grasp and return | Peak VRAM |
 |---|---|---|---:|---:|---:|
@@ -66,7 +72,19 @@ We evaluated the 20K checkpoints in Isaac Sim on an RTX 6000 Ada. Times cover th
 | VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 100% (10/10) | 21.090 ± 0.549 s | 3,892 MiB |
 | TinyVLA | Diffusion | Sync · 10 steps | Approach failed | 60 s timeout | — |
 
-We selected **SmolVLA** for its shorter grasp time and lower peak VRAM. The client requests the next chunk with 12 of 50 steps remaining and skips steps already executed during inference.
+SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA** because it finished **3.730 s sooner** on average and used **2,132 MiB less** peak VRAM in these configurations. TinyVLA could not follow the approach trajectory within the time limit.
+
+#### Simulation time by execution mode
+
+| Model | Sync | Async | Streaming async |
+|---|---:|---:|---:|
+| SmolVLA | 17.860 ± 0.088 s | **17.360 ± 0.397 s** | — |
+| VLA-0-Smol | 28.122 ± 0.862 s | 26.202 ± 0.731 s | **21.090 ± 0.549 s** |
+
+All five configurations succeeded in 10/10 trials. Synchronous control waits until the current chunk ends before requesting the next one.
+
+- **SmolVLA** — At 30 Hz, the client requests a new chunk with 12 of 50 steps left. It skips the steps already executed while waiting for the response. This cut average grasp time by 0.500 s.
+- **VLA-0-Smol** — Async control requests the next eight steps with two left and waits for the full chunk. Streaming requests them with one left and can use the first complete action as soon as it arrives. With these settings, streaming cut grasp time by **25.0%** versus synchronous control.
 
 #### SmolVLA compute optimization · Async
 
@@ -76,19 +94,8 @@ We selected **SmolVLA** for its shorter grasp time and lower peak VRAM. The clie
 | 5 denoising steps | 80% (4/5) | 167.199 ± 2.503 ms | 17.925 ± 0.148 s |
 | **`torch.compile` + TF32** | **100% (5/5)** | **114.636 ± 3.996 ms** | **16.987 ± 0.384 s** |
 
-We used the median inference latency from each successful trial. With five denoising steps, the gripper opened during one return, so we kept ten steps.
-
-<details>
-<summary><strong>Execution modes, decoder precision and additional experiments</strong></summary>
-
-#### Simulation time by execution mode
-
-| Model | Sync | Async | Streaming async |
-|---|---:|---:|---:|
-| SmolVLA | 17.860 ± 0.088 s | **17.360 ± 0.397 s** | — |
-| VLA-0-Smol | 28.122 ± 0.862 s | 26.202 ± 0.731 s | **21.090 ± 0.549 s** |
-
-All five configurations succeeded in 10/10 trials. VLA-0-Smol requested the next chunk with two steps remaining in async mode and one in streaming mode.
+- **Denoising** — SmolVLA refines a 50-step action sequence over ten iterations. Halving that count reduced inference latency, but the gripper opened during one return and the successful trials took longer. We kept ten iterations.
+- **Compilation and TF32** — With ten iterations, `torch.compile` and TF32 reduced inference latency by **58.2%**. Inference overlaps with arm motion, so the average grasp time fell by **0.373 s (2.1%)**.
 
 #### Decoder precision and GPU memory
 
@@ -99,17 +106,17 @@ All five configurations succeeded in 10/10 trials. VLA-0-Smol requested the next
 | VLA-0-Smol · streaming async | BF16 | 100% (10/10) | 3,892 MiB | 21.090 ± 0.549 s |
 | VLA-0-Smol · streaming async | FP8 | 100% (5/5) | 4,144 MiB | 21.700 ± 0.359 s |
 
-Both models moved less steadily with FP8. Peak VRAM includes memory reserved by the inference server. VLA-0-Smol used vLLM with `gpu_memory_utilization=0.05`.
+FP8 saved 14 MiB on SmolVLA and increased peak usage by 252 MiB on VLA-0-Smol. Both models moved less steadily and took longer, so we kept SmolVLA’s default precision and BF16 for VLA-0-Smol.
+
+Peak VRAM covers the inference processes, including memory reserved by vLLM with `gpu_memory_utilization=0.05`.
 
 #### Additional experiments
 
 | Experiment | Result |
 |---|---|
-| Retain 90% of visual tokens | SmolVLA failed all three trials. VLA-0-Smol succeeded in 5/5 trials at 21.980 ± 0.166 s, but motion was unstable. We kept all visual tokens. |
-| Exact-match visual feature cache | Earlier wrist-camera tests recorded no cache hits for SmolVLA (0/30) or VLA-0-Smol (0/80). |
-| VLA-0-Smol speculative decoding | With three n-gram draft tokens, inference latency fell to 544.977 ± 5.558 ms, but grasp and return took 23.060 ± 0.542 s (5/5 successful). |
-
-</details>
+| Retain 90% of visual tokens | SmolVLA opened the gripper during the return in all three trials. VLA-0-Smol succeeded in 5/5 trials at 21.980 ± 0.166 s, but motion was unstable. We kept all visual tokens. |
+| Exact-match visual feature cache | Reusing features required identical inputs. As the wrist camera moved, earlier trials recorded no hits for SmolVLA (0/30) or VLA-0-Smol (0/80). |
+| VLA-0-Smol speculative decoding | We used repeated token sequences to propose three tokens for the model to verify together. Inference latency fell to 544.977 ± 5.558 ms, but grasp time rose to 23.060 ± 0.542 s (5/5 successful). We kept standard streaming. |
 
 ---
 
