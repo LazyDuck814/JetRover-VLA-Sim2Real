@@ -72,15 +72,17 @@ To compare inference and execution on an RTX 6000 Ada, we used one white brick, 
 
 A trial succeeded if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
 
-Grasp time runs from the start of the grasp to the arm’s return home on the simulation clock. It excludes exploration and delivery. We report the mean ± sample standard deviation across successful trials. For inference latency, we first took the median request latency within each trial.
+Grasp time runs from the start of the grasp to the arm’s return home on the simulation clock. It excludes exploration and delivery. We report the mean ± sample standard deviation across successful trials. For inference latency, we first took the median server-side inference time per request (wall-clock time) within each trial.
 
 | Model | Action generation | Execution | Success | Grasp and return | Peak VRAM |
 |---|---|---|---:|---:|---:|
-| **SmolVLA** | Flow matching | Async · 50 steps | 100% (10/10) | **17.360 ± 0.397 s** | 1,760 MiB |
-| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps | 100% (10/10) | 21.427 ± 0.649 s | 3,892 MiB |
+| **SmolVLA** | Flow matching | Async · 50 steps · `torch.compile` + TF32 | 100% (5/5) | **16.987 ± 0.384 s** | 1,760 MiB |
+| VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps · FP16 | 100% (5/5) | 20.993 ± 0.487 s | 3,636 MiB |
 | TinyVLA | Diffusion | Sync · 10 steps | Approach failed | 60 s timeout | — |
 
-SmolVLA and VLA-0-Smol both succeeded in all ten trials. We selected **SmolVLA** because it finished **4.067 s sooner** on average and used **2,132 MiB less** peak VRAM in these configurations. TinyVLA could not follow the approach trajectory within the time limit.
+At 20K steps, SmolVLA and VLA-0-Smol each succeeded in all five trials with the configurations above. We selected **SmolVLA** for the collection system because it finished **4.006 s sooner** on average and used **1,876 MiB less** peak VRAM.
+
+TinyVLA timed out during approach at 20K steps. Further training to 80K reduced training loss from 0.0542 to 0.0237 and improved the approach and return motions. The gripper still stopped too high, wrist rotation and gripper timing were inconsistent, and the grasp failed.
 
 #### Grasp time and command wait by execution mode
 
@@ -108,16 +110,19 @@ All five configurations succeeded in 10/10 trials. Command wait sums the time th
 - **Denoising** — SmolVLA refines a 50-step action sequence over ten iterations. Halving that count reduced inference latency, but the gripper opened during one return and the successful trials took longer. We kept ten iterations.
 - **Compilation and TF32** — With ten iterations, `torch.compile` and TF32 reduced inference latency by **58.2%**. Inference overlaps with arm motion, so the average grasp time fell by **0.373 s (2.1%)**.
 
-#### Decoder precision and GPU memory
+#### Grasp performance and GPU memory by configuration
 
-| Model | Precision | Success | Inference latency | Peak VRAM | Grasp and return |
+| Model | Configuration | Success | Inference latency | Peak VRAM | Grasp and return |
 |---|---|---:|---:|---:|---:|
-| SmolVLA · async | Default | 100% (10/10) | 274.472 ± 3.074 ms | 1,760 MiB | 17.360 ± 0.397 s |
-| SmolVLA · async | FP8 | 100% (5/5) | 298.325 ± 1.230 ms | 1,746 MiB | 17.813 ± 0.325 s |
+| SmolVLA · async | `torch.compile` + TF32 | 100% (5/5) | 114.636 ± 3.996 ms | 1,760 MiB | 16.987 ± 0.384 s |
+| SmolVLA · async | `torch.compile` + Decoder FP16 | 100% (5/5) | 118.435 ± 0.531 ms | 1,900 MiB | 17.413 ± 0.395 s |
+| SmolVLA · async | `torch.compile` + Decoder INT8 | 100% (5/5) | 300.470 ± 2.140 ms | 1,730 MiB | 17.427 ± 0.684 s |
 | VLA-0-Smol · streaming async | BF16 | 100% (10/10) | 608.802 ± 3.485 ms | 3,892 MiB | 21.427 ± 0.649 s |
-| VLA-0-Smol · streaming async | FP8 | 100% (5/5) | 560.319 ± 5.395 ms | 4,144 MiB | 20.440 ± 0.601 s |
+| VLA-0-Smol · streaming async | FP16 | 100% (5/5) | 660.613 ± 6.256 ms | 3,636 MiB | 20.993 ± 0.487 s |
+| VLA-0-Smol · streaming async | INT8 | 100% (5/5) | 604.323 ± 3.072 ms | 3,814 MiB | 21.067 ± 0.399 s |
 
-SmolVLA saved 14 MiB with FP8, but inference took longer. On VLA-0-Smol, FP8 shortened grasp time by 0.987 s and used 252 MiB more VRAM. The wrist sometimes reversed direction or paused during the lift. We kept the default precision for SmolVLA and BF16 for VLA-0-Smol.
+- **SmolVLA** — All three configurations used `torch.compile` for denoising. TF32 had the shortest mean grasp time and lowest inference latency. The INT8 decoder saved 30 MiB of peak VRAM relative to TF32 but increased inference latency to 300.470 ms.
+- **VLA-0-Smol** — We selected FP16 for its shortest mean grasp time and lowest peak VRAM. It used 256 MiB less peak VRAM than BF16, though inference latency was higher.
 
 Peak VRAM covers the inference processes, including memory reserved by vLLM with `gpu_memory_utilization=0.05`.
 
