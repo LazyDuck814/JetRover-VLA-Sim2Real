@@ -63,13 +63,13 @@ ROS 2 스택이 탐색·주행·시각 정렬을 담당하고, **SmolVLA**가 �
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
 | X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
 
-<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training Loss">
+<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="SmolVLA, VLA-0-Smol, TinyVLA, X-VLA 20,000스텝 학습 손실">
 
 [X-VLA](https://huggingface.co/lerobot/xvla-base)는 배치 크기 16으로 학습했으며 한 번에 30스텝의 행동을 예측한다. 그래프의 세로축은 로그 척도이며, 모델마다 학습 목표가 달라 각 곡선의 수렴 추이를 중심으로 비교했다.
 
 #### 모델 선택 · 흰 레고
 
-RTX 6000 Ada에서 흰 레고 1개(회전각 −30°)를 대상으로 초기 조건과 시드(`42`)를 고정해 추론·실행 성능을 비교했다(각도별 일반화 평가 제외). Isaac Sim 기준 60초 이내에 레고를 파지한 채 팔이 HOME으로 복귀하면 성공으로 판정했다.
+RTX 6000 Ada에서 흰 레고 1개를 대상으로 초기 조건과 시드(`42`)를 고정해 추론·실행 성능을 비교했다. Isaac Sim 기준 60초 이내에 레고를 파지한 채 팔이 HOME으로 복귀하면 성공으로 판정했다.
 
 집기 시간은 탐색·운반을 제외하고 집기 시작부터 팔 복귀까지의 시뮬레이션 시간이며, 성공 시행의 평균 ± 표본 표준편차로 표기했다. 추론 지연시간은 시행별 서버 추론 시간(실제 시간)의 중앙값을 구한 뒤 시행 간 평균을 냈다.
 

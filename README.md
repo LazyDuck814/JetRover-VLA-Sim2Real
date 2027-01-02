@@ -63,13 +63,13 @@ Trained all four policies on **12 cube + 21 brick demonstrations** recorded at 3
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
 | X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
 
-<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training Loss">
+<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training loss across SmolVLA, VLA-0-Smol, TinyVLA, and X-VLA">
 
 [X-VLA](https://huggingface.co/lerobot/xvla-base) was trained with a batch size of 16 and predicts 30 actions per chunk. The plots use logarithmic y-axes. Since the training objectives differ, we compare convergence trends within each model.
 
 #### Model selection · White brick
 
-Evaluated inference and execution on an RTX 6000 Ada using a single white brick (yaw −30°) under fixed initial conditions and seed (`42`), excluding cross-orientation generalization. A trial counted as successful if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
+Evaluated inference and execution on an RTX 6000 Ada using a single white brick under fixed initial conditions and seed (`42`). A trial counted as successful if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
 
 Grasp time measures simulation time from grasp start to arm return (excluding exploration and delivery) and is reported as mean ± sample standard deviation across successful trials. Inference latency is the mean of the per-trial medians of server-side inference time measured by wall clock.
 
