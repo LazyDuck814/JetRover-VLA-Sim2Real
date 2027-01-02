@@ -16,7 +16,7 @@ The ROS 2 stack handles exploration, navigation, and visual alignment, while **S
 
 - **End-to-end autonomous pipeline** — Unified SLAM mapping, frontier exploration, wrist RGB-D alignment, asynchronous SmolVLA grasping, numerical IK bin placement, and home return in NVIDIA Isaac Sim + ROS 2 Jazzy
 - **YOLO26n object detection** — **98.3%** mAP50, 84.7% mAP50–95 across seven classes (including bin) at **1.8 ms/image**
-- **Orientation-diverse grasp dataset** — **33 episodes (16,213 frames)** covering 33 unique scenarios, used to train and benchmark three lightweight VLA policies
+- **Orientation-diverse grasp dataset** — **33 episodes (16,213 frames)** covering 33 unique scenarios, used to train and benchmark four lightweight VLA policies
 - **Inference optimization** — Asynchronous SmolVLA with `torch.compile` + TF32 cut inference latency by **58.2%**, averaging **16.987 s** per grasp-and-return cycle
 
 ---
@@ -52,31 +52,35 @@ Validation set · 150 images, 145 objects · **1.8 ms/image**
 | **All 7 classes** | 90.6% | 96.6% | **98.3%** | 84.7% |
 | Blue cube (15 objects) | 84.9% | 80.0% | 92.9% | 73.7% |
 
-### 2. Three-Model VLA Comparison (20,000 Steps)
+### 2. Four-Model VLA Comparison (20,000 Steps)
 
-Trained all three policies on **12 cube + 21 brick demonstrations** recorded at 30 Hz (16,213 frames total). Each frame pairs a wrist RGB image, joint state, and object-specific language instruction with six target joint angles in radians (5 arm joints + gripper). The same 33 episodes were exported to LeRobot format for SmolVLA and VLA-0-Smol and to HDF5 for TinyVLA.
+Trained all four policies on **12 cube + 21 brick demonstrations** recorded at 30 Hz (16,213 frames total). Each frame pairs a wrist RGB image, joint state, and object-specific language instruction with six target joint angles in radians (5 arm joints + gripper). The same 33 episodes were exported to LeRobot format for SmolVLA, VLA-0-Smol, and X-VLA, and to HDF5 for TinyVLA.
 
 | Model | Training steps | Batch size | Loss function | Final loss (20K) |
 |---|---:|---:|---|---:|
 | SmolVLA | 20,000 | 64 | Flow Matching | 0.00086 |
 | VLA-0-Smol | 20,000 | 16 | Token Cross-Entropy | 0.00151 |
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
+| X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
 
-![Training loss across SmolVLA, TinyVLA, and VLA-0-Smol](media/fig_training_loss_20k.png)
+![Training loss across SmolVLA, VLA-0-Smol, TinyVLA, and X-VLA](media/fig_training_loss_20k_2x2.png)
+
+[X-VLA](https://huggingface.co/lerobot/xvla-base) was trained with a batch size of 16 and predicts 30 actions per chunk. The plots use logarithmic y-axes. Since the training objectives differ, we compare convergence trends within each model.
 
 #### Model selection · White brick
 
-Evaluated inference and execution on an RTX 6000 Ada using a single white brick under fixed initial conditions and seed (`42`), excluding cross-orientation generalization. A trial counted as successful if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
+Evaluated inference and execution on an RTX 6000 Ada using a single white brick (yaw −30°) under fixed initial conditions and seed (`42`), excluding cross-orientation generalization. A trial counted as successful if the arm returned home holding the brick within 60 s of simulation time in Isaac Sim.
 
-Grasp time measures simulation time from grasp start to arm return (excluding exploration and delivery) and is reported as mean ± sample standard deviation across successful trials. Inference latency aggregates the per-trial median server-side wall-clock inference time.
+Grasp time measures simulation time from grasp start to arm return (excluding exploration and delivery) and is reported as mean ± sample standard deviation across successful trials. Inference latency is the mean of the per-trial medians of server-side inference time measured by wall clock.
 
 | Model | Action generation | Execution | Success | Grasp and return | Peak VRAM |
 |---|---|---|---:|---:|---:|
 | **SmolVLA** | Flow matching | Async · 50 steps · `torch.compile` + TF32 | 100% (5/5) | **16.987 ± 0.384 s** | 1,760 MiB |
 | VLA-0-Smol | Autoregressive numeric tokens (0–511) | Streaming async · 8 steps · FP16 | 100% (5/5) | 20.993 ± 0.487 s | 3,636 MiB |
+| X-VLA | Flow matching with soft prompts | Async · 30 steps · `torch.compile` + BF16 | 100% (5/5) | 17.713 ± 0.756 s | 2,398 MiB |
 | TinyVLA | Diffusion | Sync · 10 steps | Approach failed | 60 s timeout | — |
 
-At 20K steps, both SmolVLA and VLA-0-Smol succeeded in 5/5 trials. **SmolVLA** was selected for the system due to its **4.006 s** shorter mean grasp time and **1,876 MiB** lower peak VRAM.
+At 20K, the selected configurations for SmolVLA, VLA-0-Smol, and X-VLA each succeeded in 5/5 trials. We chose **SmolVLA** for its shortest mean grasp time, lowest inference latency, and lowest peak VRAM among these three configurations. It completed the grasp **0.726 s** faster and used **638 MiB** less VRAM than the selected X-VLA configuration.
 
 TinyVLA timed out during approach at 20K steps. Extending training to 80K reduced training loss from 0.0542 to 0.0237 and improved approach and return trajectories, but insufficient descent depth and inconsistent wrist/gripper timing still caused grasp failures.
 
@@ -86,11 +90,13 @@ TinyVLA timed out during approach at 20K steps. Extending training to 80K reduce
 |---|---:|---:|---:|
 | SmolVLA | 17.860 ± 0.088 s | **17.360 ± 0.397 s** | — |
 | VLA-0-Smol | 28.122 ± 0.862 s | 26.340 ± 0.562 s | **21.427 ± 0.649 s** |
+| X-VLA | 18.383 ± 0.088 s | **16.647 ± 0.114 s** | — |
 
-All five configurations succeeded in 10/10 trials.
+All seven configurations succeeded in 10/10 trials.
 
 - **SmolVLA** — Overlapping chunk inference with arm motion instead of waiting for all 50 steps to drain cut mean grasp time by **0.500 s (2.8%)**
 - **VLA-0-Smol** — Streaming emitted the first complete action row before the remaining 8-step chunk finished decoding, cutting mean grasp time by **23.8%** versus synchronous execution
+- **X-VLA** — Async execution with 30-step chunks in FP32 reduced mean grasp time by **1.736 s (9.4%)** versus synchronous execution
 
 #### SmolVLA compute optimization · Async
 
@@ -113,9 +119,15 @@ All five configurations succeeded in 10/10 trials.
 | VLA-0-Smol · streaming async | BF16 | 100% (10/10) | 608.802 ± 3.485 ms | 3,892 MiB | 21.427 ± 0.649 s |
 | VLA-0-Smol · streaming async | FP16 | 100% (5/5) | 660.613 ± 6.256 ms | 3,636 MiB | 20.993 ± 0.487 s |
 | VLA-0-Smol · streaming async | INT8 | 100% (5/5) | 604.323 ± 3.072 ms | 3,814 MiB | 21.067 ± 0.399 s |
+| X-VLA · async | FP32 · 10 denoising steps | 100% (10/10) | 232.538 ± 4.002 ms | 4,038 MiB | 16.647 ± 0.114 s |
+| X-VLA · async | FP32 · 5 denoising steps | 100% (5/5) | 172.498 ± 2.157 ms | 4,038 MiB | 16.687 ± 0.045 s |
+| X-VLA · async | `torch.compile` + TF32 | 100% (5/5) | 174.315 ± 6.942 ms | 4,232 MiB | 16.613 ± 0.185 s |
+| X-VLA · async | `torch.compile` + BF16 | 100% (5/5) | 173.070 ± 3.917 ms | 2,398 MiB | 17.713 ± 0.756 s |
+| X-VLA · async | `torch.compile` + BF16 + INT8 action transformer weights | 100% (5/5) | 1,393.589 ± 7.332 ms | 2,404 MiB | 18.780 ± 0.602 s |
 
 - **SmolVLA** — All three runs compiled denoising via `torch.compile`. TF32 achieved the lowest grasp time and inference latency; INT8 saved 30 MiB VRAM but raised latency to 300.470 ms
 - **VLA-0-Smol** — Selected FP16 as the best candidate for its shortest mean grasp time and 256 MiB lower peak VRAM than BF16, despite higher per-request latency
+- **X-VLA** — Halving FP32 denoising from 10 to 5 steps cut latency by about 60 ms but changed mean grasp time by only 0.040 s. We selected `torch.compile` + BF16 with 10 steps to prioritize memory savings. Compared with async FP32, it reduced peak VRAM by **40.6%** and latency by **25.6%**, while mean grasp time increased by 1.066 s. Quantizing the action transformer’s linear weights to INT8 increased latency roughly eightfold without saving VRAM.
 
 Peak VRAM reflects the inference processes, including memory pre-allocated by vLLM under `gpu_memory_utilization=0.05`.
 
@@ -123,20 +135,22 @@ Peak VRAM reflects the inference processes, including memory pre-allocated by vL
 
 | Experiment | Outcome & Decision |
 |---|---|
-| Retain 90% of visual tokens | SmolVLA failed 0/3 (gripper opened during return). VLA-0-Smol passed 5/5 (21.020 ± 0.330 s), but the gain was negligible within variance → **kept 100% for both** |
+| Retain 90% of visual tokens | SmolVLA failed all three trials (gripper opened during return). VLA-0-Smol passed 5/5 (21.020 ± 0.330 s), but the gain was negligible within variance → **kept 100% for both** |
 | Retain 70% of visual tokens · VLA-0-Smol | 4/5 passed (21.233 ± 0.594 s); wrist rotation varied across trials and one out-of-range action token aborted return → **rejected** |
+| Retain 90% or 70% of visual tokens · X-VLA | Kept 45 or 35 of 50 wrist tokens after positional embedding. Both settings passed 5/5, with grasp times of 16.567 ± 0.207 s and 16.567 ± 0.033 s, respectively. Neither latency (232.932 and 234.366 ms) improved on the 232.538 ms baseline → **kept 100%** |
 | VLA-0-Smol speculative decoding | 3-token n-gram drafting cut inference latency to 543.569 ± 5.533 ms, but increased grasp time to 22.247 ± 0.592 s (5/5) → **kept standard streaming** |
 
 #### Exact-match visual feature caching
 
-Configured to reuse cached visual features only on exact wrist-frame matches. Continuous wrist-camera motion prevented any cache hits for either model.
+Configured to reuse cached visual features only on exact wrist-frame matches. Continuous wrist-camera motion prevented any cache hits across all three models.
 
-| Model | Cache hits / lookups | Grasp and return | Inference latency | Peak VRAM |
+| Model | Cache hit rate | Grasp and return | Inference latency | Peak VRAM |
 |---|---:|---:|---:|---:|
-| SmolVLA | 0/30 | 18.233 ± 0.424 s | 274.189 ± 1.796 ms | 1,772 MiB |
-| VLA-0-Smol | 0/84 | 21.767 s | 612.770 ms | 3,892 MiB |
+| SmolVLA | 0% | 18.233 ± 0.424 s | 274.189 ± 1.796 ms | 1,772 MiB |
+| VLA-0-Smol | 0% | 21.767 s | 612.770 ms | 3,892 MiB |
+| X-VLA | 0% | 16.500 s | 240.162 ms | 4,040 MiB |
 
-VLA-0-Smol cache measurements are from a single grasp trial.
+We disabled caching in all three selected configurations because none reused visual features.
 
 #### Selected configuration
 
