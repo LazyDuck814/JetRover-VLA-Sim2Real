@@ -63,7 +63,7 @@ Trained all four policies on **12 cube + 21 brick demonstrations** recorded at 3
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
 | X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
 
-![Training loss across SmolVLA, VLA-0-Smol, TinyVLA, and X-VLA](media/fig_training_loss_20k_2x2.png)
+<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training Loss">
 
 [X-VLA](https://huggingface.co/lerobot/xvla-base) was trained with a batch size of 16 and predicts 30 actions per chunk. The plots use logarithmic y-axes. Since the training objectives differ, we compare convergence trends within each model.
 
