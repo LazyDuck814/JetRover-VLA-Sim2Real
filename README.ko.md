@@ -63,7 +63,7 @@ ROS 2 스택이 탐색·주행·시각 정렬을 담당하고, **SmolVLA**가 �
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
 | X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
 
-![SmolVLA, VLA-0-Smol, TinyVLA, X-VLA 20,000스텝 학습 손실](media/fig_training_loss_20k_2x2.png)
+<img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training Loss">
 
 [X-VLA](https://huggingface.co/lerobot/xvla-base)는 배치 크기 16으로 학습했으며 한 번에 30스텝의 행동을 예측한다. 그래프의 세로축은 로그 척도이며, 모델마다 학습 목표가 달라 각 곡선의 수렴 추이를 중심으로 비교했다.
 
