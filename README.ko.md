@@ -61,11 +61,11 @@ ROS 2 스택이 탐색·주행·시각 정렬을 담당하고, **SmolVLA**가 �
 | SmolVLA | 20,000 | 64 | Flow Matching | 0.00086 |
 | VLA-0-Smol | 20,000 | 16 | Token Cross-Entropy | 0.00151 |
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
-| X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
+| X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004 |
 
 <img src="media/fig_training_loss_20k_2x2.png" width="700" alt="SmolVLA, VLA-0-Smol, TinyVLA, X-VLA 20,000스텝 학습 손실">
 
-[X-VLA](https://huggingface.co/lerobot/xvla-base)는 배치 크기 16으로 학습했으며 한 번에 30스텝의 행동을 예측한다. 그래프의 세로축은 로그 척도이며, 모델마다 학습 목표가 달라 각 곡선의 수렴 추이를 중심으로 비교했다.
+[X-VLA](https://huggingface.co/lerobot/xvla-base)는 한 번에 30스텝의 행동을 예측한다. 그래프의 세로축은 로그 척도이며, 모델별 손실 함수가 달라 각 곡선의 수렴 추이를 중심으로 확인했다.
 
 #### 모델 선택 · 흰 레고
 
@@ -80,7 +80,7 @@ RTX 6000 Ada에서 흰 레고 1개를 대상으로 초기 조건과 시드(`42`)
 | X-VLA | 소프트 프롬프트 기반 플로우 매칭 | 비동기 · 30스텝 · `torch.compile` + BF16 | 100% (5/5) | 17.713 ± 0.756초 | 2,398 MiB |
 | TinyVLA | 디퓨전 | 동기 · 10스텝 | 접근 실패 | 60초 초과 | — |
 
-20K에서 SmolVLA, VLA-0-Smol, X-VLA의 선정 조합은 각각 5회 모두 성공했다. 세 조합 중 평균 집기 시간과 추론 지연시간이 가장 짧고 최대 VRAM이 가장 적은 **SmolVLA**를 최종 채택했다. X-VLA 선정 조합보다 집기 시간이 **0.726초** 짧고 VRAM은 **638 MiB** 적었다.
+20K에서 SmolVLA, VLA-0-Smol, X-VLA의 선정 조합은 모두 5/5 성공했다. 타깃 온보드 환경(Jetson Orin NX 16GB, YOLO26n 동시 구동)을 고려했을 때 평균 집기 시간·추론 지연·최대 VRAM 모두 가장 우수한 **SmolVLA**를 최종 채택했다(X-VLA 선정 조합 대비 집기 시간 **0.726초** 단축, VRAM **638 MiB** 절감).
 
 TinyVLA는 20K에서 접근 중 시간 초과로 실패했다. 80K까지 추가 학습해 손실이 0.0542 → 0.0237로 낮아지고 접근·복귀 동작은 개선됐으나, 하강 깊이 부족과 손목 회전·집게 개폐 시점 불안정으로 최종 집기에 실패했다.
 
@@ -127,7 +127,7 @@ TinyVLA는 20K에서 접근 중 시간 초과로 실패했다. 80K까지 추가 
 
 - **SmolVLA** — 세 설정 모두 디노이징에 `torch.compile` 적용. TF32가 평균 집기 시간과 추론 지연 모두 최단. 디코더 INT8은 VRAM을 30 MiB 줄였으나 추론 지연이 300.470 ms로 증가
 - **VLA-0-Smol** — FP16은 BF16 대비 추론 지연이 늘었으나 평균 집기 시간이 가장 짧고 최대 VRAM도 256 MiB 절감되어 후보 설정으로 선정
-- **X-VLA** — FP32에서 디노이징을 10회에서 5회로 줄이면 추론 지연은 약 60 ms 줄었지만 평균 집기 시간 차이는 0.040초에 그쳤다. 디노이징 10회를 유지한 `torch.compile` + BF16은 기본 비동기 FP32 대비 집기 시간이 1.066초 늘었으나 최대 VRAM을 **40.6%**, 추론 지연을 **25.6%** 줄여 메모리 절감을 우선한 후보로 선정했다. 행동 Transformer의 선형층 가중치를 INT8로 추가 양자화하면 VRAM 절감 없이 추론 지연이 약 8배로 늘었다.
+- **X-VLA** — FP32 디노이징 10회 → 5회 축소 시 추론 지연 약 60 ms 감소, 집기 시간 차이 0.040초. `torch.compile` + TF32는 16.613초로 가장 빠르나 VRAM을 4,232 MiB 점유. 온보드 메모리 제약을 고려해 디노이징 10회를 유지한 `torch.compile` + BF16을 후보로 선정(기본 FP32 대비 VRAM **40.6%**, 추론 지연 **25.6%** 절감; 일부 구간 미세 역방향 보정·머뭇거림으로 집기 시간 1.066초 증가). 행동 Transformer 가중치 INT8 양자화 추가 시 VRAM 절감 없이 추론 지연 약 8.05배 증가
 
 최대 VRAM은 추론 프로세스 기준으로 측정했으며, VLA-0-Smol 수치에는 vLLM이 `gpu_memory_utilization=0.05`로 사전 확보한 메모리가 포함된다.
 
@@ -135,9 +135,9 @@ TinyVLA는 20K에서 접근 중 시간 초과로 실패했다. 80K까지 추가 
 
 | 실험 | 결과 및 판단 |
 |---|---|
-| 시각 토큰 90% 유지 | SmolVLA 3회 모두 실패(복귀 중 집게 개방). VLA-0-Smol 5/5 성공(21.020 ± 0.330초)이나 오차 범위 내 미미한 차이에 그쳐 두 모델 모두 **100% 유지** |
+| 시각 토큰 90% 유지 | SmolVLA 0/3 실패(복귀 중 집게 개방). VLA-0-Smol 5/5 성공(21.020 ± 0.330초)이나 오차 범위 내 미미한 차이에 그쳐 두 모델 모두 **100% 유지** |
 | 시각 토큰 70% 유지 · VLA-0-Smol | 4/5 성공(21.233 ± 0.594초). 시행별 손목 회전각 편차 발생, 1회는 복귀 중 행동 토큰 범위 초과로 중단 → **미채택** |
-| 시각 토큰 90%·70% 유지 · X-VLA | 위치 임베딩 적용 후 손목 영상 토큰 50개 중 45개 또는 35개를 유지했다. 각각 5/5 성공했고 평균 집기 시간은 16.567 ± 0.207초와 16.567 ± 0.033초였다. 추론 지연은 각각 232.932 ms와 234.366 ms로 기본값(232.538 ms)보다 줄지 않아 **100% 유지** |
+| 시각 토큰 90%·70% 유지 · X-VLA | 손목 토큰 50개 중 45개(90%)·35개(70%) 유지 시 각각 5/5 성공(16.567 ± 0.207초 · 16.567 ± 0.033초). 추론 지연(232.932 · 234.366 ms)이 기본값(232.538 ms)보다 줄지 않아 **100% 유지** |
 | VLA-0-Smol 추측 디코딩 | 이전 토큰 패턴 기반 3토큰 선제안·일괄 검증 적용. 추론 지연 543.569 ± 5.533 ms로 단축됐으나 집기 시간 22.247 ± 0.592초로 증가(5/5) → **기존 스트리밍 유지** |
 
 #### 시각 특징 완전 일치 캐싱
@@ -150,7 +150,7 @@ TinyVLA는 20K에서 접근 중 시간 초과로 실패했다. 80K까지 추가 
 | VLA-0-Smol | 0% | 21.767초 | 612.770 ms | 3,892 MiB |
 | X-VLA | 0% | 16.500초 | 240.162 ms | 4,040 MiB |
 
-세 모델 모두 시각 특징을 재사용하지 못해 선정 조합에서는 캐시를 비활성화했다.
+VLA-0-Smol과 X-VLA의 캐싱 결과는 단일 시행 측정값이며, 세 모델 모두 적중이 없어 선정 조합에서는 캐시를 비활성화했다.
 
 #### 최종 채택 설정
 
@@ -173,6 +173,7 @@ TinyVLA는 20K에서 접근 중 시간 초과로 실패했다. 80K까지 추가 
 | [m-explore-ros2](https://github.com/robo-friends/m-explore-ros2) | [BSD](https://github.com/robo-friends/m-explore-ros2/blob/main/explore/package.xml) | 프론티어 탐색 구조 참고 |
 | [Ultralytics YOLO](https://www.ultralytics.com/license) | AGPL-3.0 / Commercial | YOLO26n 탐지 외부 의존성 |
 | [LeRobot](https://github.com/huggingface/lerobot) · [SmolVLA](https://huggingface.co/lerobot/smolvla_base) | Apache-2.0 | VLA 학습·추론 프레임워크 및 베이스 모델 |
+| [X-VLA](https://github.com/2toinf/X-VLA) | Apache-2.0 | 비교 모델 ([lerobot/xvla-base](https://huggingface.co/lerobot/xvla-base)) |
 | [TinyVLA](https://github.com/liyaxuanliyaxuan/TinyVLA) | MIT | 비교 모델 |
 | [VLA-0](https://github.com/NVlabs/vla0) | [CC BY-NC 4.0](https://github.com/NVlabs/vla0/blob/main/LICENSE) | 참고 모델 구조 |
 | [vLLM](https://github.com/vllm-project/vllm) | Apache-2.0 | VLA-0-Smol 추론 서버 |

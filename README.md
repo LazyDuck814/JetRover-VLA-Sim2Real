@@ -61,11 +61,11 @@ Trained all four policies on **12 cube + 21 brick demonstrations** recorded at 3
 | SmolVLA | 20,000 | 64 | Flow Matching | 0.00086 |
 | VLA-0-Smol | 20,000 | 16 | Token Cross-Entropy | 0.00151 |
 | TinyVLA | 20,000 | 16 | Diffusion | 0.05420 |
-| X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004437 |
+| X-VLA | 20,000 | 16 | Flow Matching (Action MSE) | 0.00004 |
 
 <img src="media/fig_training_loss_20k_2x2.png" width="700" alt="Training loss across SmolVLA, VLA-0-Smol, TinyVLA, and X-VLA">
 
-[X-VLA](https://huggingface.co/lerobot/xvla-base) was trained with a batch size of 16 and predicts 30 actions per chunk. The plots use logarithmic y-axes. Since the training objectives differ, we compare convergence trends within each model.
+[X-VLA](https://huggingface.co/lerobot/xvla-base) predicts 30 actions per chunk. Plots use logarithmic y-axes; because training objectives differ, curves are examined for per-model convergence trends.
 
 #### Model selection · White brick
 
@@ -80,7 +80,7 @@ Grasp time measures simulation time from grasp start to arm return (excluding ex
 | X-VLA | Flow matching with soft prompts | Async · 30 steps · `torch.compile` + BF16 | 100% (5/5) | 17.713 ± 0.756 s | 2,398 MiB |
 | TinyVLA | Diffusion | Sync · 10 steps | Approach failed | 60 s timeout | — |
 
-At 20K, the selected configurations for SmolVLA, VLA-0-Smol, and X-VLA each succeeded in 5/5 trials. We chose **SmolVLA** for its shortest mean grasp time, lowest inference latency, and lowest peak VRAM among these three configurations. It completed the grasp **0.726 s** faster and used **638 MiB** less VRAM than the selected X-VLA configuration.
+At 20K, the selected configurations for SmolVLA, VLA-0-Smol, and X-VLA each succeeded in 5/5 trials. Considering onboard memory limits (Jetson Orin NX 16GB alongside YOLO26n), **SmolVLA** was selected for achieving the shortest grasp time, lowest latency, and lowest peak VRAM (**0.726 s** faster and **638 MiB** less VRAM than the selected X-VLA configuration).
 
 TinyVLA timed out during approach at 20K steps. Extending training to 80K reduced training loss from 0.0542 to 0.0237 and improved approach and return trajectories, but insufficient descent depth and inconsistent wrist/gripper timing still caused grasp failures.
 
@@ -127,7 +127,7 @@ All seven configurations succeeded in 10/10 trials.
 
 - **SmolVLA** — All three runs compiled denoising via `torch.compile`. TF32 achieved the lowest grasp time and inference latency; INT8 saved 30 MiB VRAM but raised latency to 300.470 ms
 - **VLA-0-Smol** — Selected FP16 as the best candidate for its shortest mean grasp time and 256 MiB lower peak VRAM than BF16, despite higher per-request latency
-- **X-VLA** — Halving FP32 denoising from 10 to 5 steps cut latency by about 60 ms but changed mean grasp time by only 0.040 s. We selected `torch.compile` + BF16 with 10 steps to prioritize memory savings. Compared with async FP32, it reduced peak VRAM by **40.6%** and latency by **25.6%**, while mean grasp time increased by 1.066 s. Quantizing the action transformer’s linear weights to INT8 increased latency roughly eightfold without saving VRAM.
+- **X-VLA** — Halving FP32 denoising from 10 to 5 steps cut latency by ~60 ms with only a 0.040 s grasp-time change. `torch.compile` + TF32 was fastest (16.613 s) but used 4,232 MiB VRAM. To fit onboard memory constraints, `torch.compile` + BF16 (10 steps) was selected as the candidate (cutting peak VRAM by **40.6%** and latency by **25.6%** vs. async FP32, with +1.066 s grasp time due to minor reverse corrections and hesitation). Additional INT8 weight quantization on the action transformer increased latency ~8.05× without reducing VRAM
 
 Peak VRAM reflects the inference processes, including memory pre-allocated by vLLM under `gpu_memory_utilization=0.05`.
 
@@ -135,9 +135,9 @@ Peak VRAM reflects the inference processes, including memory pre-allocated by vL
 
 | Experiment | Outcome & Decision |
 |---|---|
-| Retain 90% of visual tokens | SmolVLA failed all three trials (gripper opened during return). VLA-0-Smol passed 5/5 (21.020 ± 0.330 s), but the gain was negligible within variance → **kept 100% for both** |
+| Retain 90% of visual tokens | SmolVLA failed 0/3 (gripper opened during return). VLA-0-Smol passed 5/5 (21.020 ± 0.330 s), but the gain was negligible within variance → **kept 100% for both** |
 | Retain 70% of visual tokens · VLA-0-Smol | 4/5 passed (21.233 ± 0.594 s); wrist rotation varied across trials and one out-of-range action token aborted return → **rejected** |
-| Retain 90% or 70% of visual tokens · X-VLA | Kept 45 or 35 of 50 wrist tokens after positional embedding. Both settings passed 5/5, with grasp times of 16.567 ± 0.207 s and 16.567 ± 0.033 s, respectively. Neither latency (232.932 and 234.366 ms) improved on the 232.538 ms baseline → **kept 100%** |
+| Retain 90% or 70% of visual tokens · X-VLA | Kept 45 (90%) or 35 (70%) of 50 wrist tokens; both passed 5/5 (16.567 ± 0.207 s and 16.567 ± 0.033 s), but latencies (232.932 and 234.366 ms) did not beat the 232.538 ms baseline → **kept 100%** |
 | VLA-0-Smol speculative decoding | 3-token n-gram drafting cut inference latency to 543.569 ± 5.533 ms, but increased grasp time to 22.247 ± 0.592 s (5/5) → **kept standard streaming** |
 
 #### Exact-match visual feature caching
@@ -150,7 +150,7 @@ Configured to reuse cached visual features only on exact wrist-frame matches. Co
 | VLA-0-Smol | 0% | 21.767 s | 612.770 ms | 3,892 MiB |
 | X-VLA | 0% | 16.500 s | 240.162 ms | 4,040 MiB |
 
-We disabled caching in all three selected configurations because none reused visual features.
+VLA-0-Smol and X-VLA cache results are single-trial measurements; caching was disabled in all three selected configurations due to zero reuse.
 
 #### Selected configuration
 
@@ -173,6 +173,7 @@ We disabled caching in all three selected configurations because none reused vis
 | [m-explore-ros2](https://github.com/robo-friends/m-explore-ros2) | [BSD](https://github.com/robo-friends/m-explore-ros2/blob/main/explore/package.xml) | Frontier exploration reference |
 | [Ultralytics YOLO](https://www.ultralytics.com/license) | AGPL-3.0 / Commercial | External dependency for YOLO26n detection |
 | [LeRobot](https://github.com/huggingface/lerobot) · [SmolVLA](https://huggingface.co/lerobot/smolvla_base) | Apache-2.0 | VLA training & inference framework / base model |
+| [X-VLA](https://github.com/2toinf/X-VLA) | Apache-2.0 | Comparison model ([lerobot/xvla-base](https://huggingface.co/lerobot/xvla-base)) |
 | [TinyVLA](https://github.com/liyaxuanliyaxuan/TinyVLA) | MIT | Comparison model |
 | [VLA-0](https://github.com/NVlabs/vla0) | [CC BY-NC 4.0](https://github.com/NVlabs/vla0/blob/main/LICENSE) | Reference architecture |
 | [vLLM](https://github.com/vllm-project/vllm) | Apache-2.0 | VLA-0-Smol inference server |
